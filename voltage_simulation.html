@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voltage Behaviour & Power Quality — Waipā Solar Farm</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --navy: #0D2B4E;
+    --navy2: #152E52;
+    --amber: #E8A020;
+    --amber2: #F5B830;
+    --blue: #1565C0;
+    --green: #2E7D32;
+    --red: #C62828;
+    --yellow: #F9C74F;
+    --bg: #0A1628;
+    --bg2: #111F35;
+    --bg3: #162540;
+    --border: rgba(255,255,255,0.08);
+    --text: #E8EDF4;
+    --muted: #7A90A8;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--navy);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .badge {
+    background: var(--amber);
+    color: var(--navy);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+  header h1 { font-size: 15px; font-weight: 500; color: var(--text); letter-spacing: 0.2px; }
+  .live-dot {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--muted); font-family: var(--mono);
+  }
+  .live-dot::before {
+    content: '';
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #4CAF50;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 0;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 14px 24px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--amber); border-bottom-color: var(--amber); }
+  .tab-num {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--bg3);
+    text-align: center;
+    line-height: 18px;
+    font-size: 10px;
+    margin-right: 7px;
+    font-family: var(--mono);
+  }
+  .tab.active .tab-num { background: var(--amber); color: var(--navy); }
+
+  /* PANELS */
+  .panel { display: none; padding: 28px 32px; }
+  .panel.active { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media(max-width:900px){ .panel.active { grid-template-columns: 1fr; } }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 14px 18px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-header h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); }
+  .card-body { padding: 16px 18px; }
+  .card-full { grid-column: 1 / -1; }
+
+  /* CANVAS */
+  canvas {
+    display: block;
+    width: 100%;
+    border-radius: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+
+  /* CONTROLS */
+  .ctrl-group { margin-bottom: 14px; }
+  .ctrl-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--muted); margin-bottom: 6px;
+    font-family: var(--mono);
+  }
+  .ctrl-val { color: var(--amber); font-weight: 500; }
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--bg3);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--amber);
+    cursor: pointer;
+    border: 2px solid var(--bg2);
+  }
+
+  /* TOGGLES */
+  .toggle-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .tog {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    font-family: var(--mono);
+    cursor: pointer;
+    color: var(--muted);
+    background: transparent;
+    transition: all 0.2s;
+  }
+  .tog:hover { border-color: var(--amber); color: var(--text); }
+  .tog.on { background: var(--amber); color: var(--navy); border-color: var(--amber); font-weight: 600; }
+
+  /* STATUS */
+  .status {
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-family: var(--mono);
+    margin-top: 10px;
+    letter-spacing: 0.2px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .ok { background: rgba(46,125,50,0.15); color: #81C784; border: 1px solid rgba(46,125,50,0.3); }
+  .ok::before { background: #81C784; }
+  .warn { background: rgba(232,160,32,0.15); color: var(--amber2); border: 1px solid rgba(232,160,32,0.3); }
+  .warn::before { background: var(--amber2); animation: pulse 1s infinite; }
+  .bad { background: rgba(198,40,40,0.15); color: #EF9A9A; border: 1px solid rgba(198,40,40,0.3); }
+  .bad::before { background: #EF9A9A; animation: pulse 0.5s infinite; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+  .leg { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); font-family: var(--mono); }
+  .leg-line { width: 18px; height: 2px; border-radius: 1px; }
+  .leg-dash { width: 18px; height: 0; border-top: 2px dashed; }
+
+  /* METRICS */
+  .metrics { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 10px; }
+  .metric {
+    background: var(--bg3);
+    border-radius: 6px;
+    padding: 10px;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+  .metric-val { font-size: 18px; font-weight: 600; font-family: var(--mono); color: var(--amber); }
+  .metric-lbl { font-size: 9px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.8px; }
+
+  /* EXPLAINER */
+  .explainer {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
+    border-left: 2px solid var(--amber);
+    padding-left: 10px;
+    margin-top: 12px;
+  }
+  .explainer b { color: var(--text); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="badge">Waipā Solar Farm</div>
+    <h1>Voltage Behaviour &amp; Power Quality — Live Simulation</h1>
+  </div>
+  <div class="live-dot">SIMULATION RUNNING</div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('vr')"><span class="tab-num">1</span>Voltage Rise</div>
+  <div class="tab" onclick="switchTab('vf')"><span class="tab-num">2</span>Voltage Fluctuation</div>
+  <div class="tab" onclick="switchTab('hm')"><span class="tab-num">3</span>Harmonics</div>
+</div>
+
+<!-- ═══════ VOLTAGE RISE ═══════ -->
+<div class="panel active" id="panel-vr">
+  <div class="card">
+    <div class="card-header"><h3>Controls</h3></div>
+    <div class="card-body">
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Export Level</span><span class="ctrl-val" id="vr-mw-lbl">20 MW</span></div>
+        <input type="range" min="0" max="33" value="20" step="0.5" oninput="vrExport=+this.value;document.getElementById('vr-mw-lbl').textContent=this.value+' MW';vrDraw()">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Line impedance (pu)</span><span class="ctrl-val" id="vr-z-lbl">0.04</span></div>
+        <input type="range" min="0.01" max="0.10" value="0.04" step="0.01" oninput="vrZ=+this.value;document.getElementById('vr-z-lbl').textContent=(+this.value).toFixed(2);vrDraw()">
+      </div>
+      <div class="ctrl-label" style="margin-top:12px">Mitigation</div>
+      <div class="toggle-group">
+        <div class="tog" id="tog-oltc" onclick="vrToggle('oltc')">OLTC</div>
+        <div class="tog on" id="tog-qv" onclick="vrToggle('qv')">Q(V) droop</div>
+        <div class="tog" id="tog-cap" onclick="vrToggle('cap')">Capacitor banks</div>
+      </div>
+      <div class="explainer" style="margin-top:16px">
+        <b>Voltage rise</b> occurs when exported power flows through network impedance. The statutory limit is <b>±6%</b> of nominal (31.02–34.98 kV). Three mitigations can be toggled independently.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>33 kV Bus Voltage vs Export</h3></div>
+    <div class="card-body">
+      <canvas id="vr-canvas" height="220"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="metric-val" id="vr-bus">33.0</div><div class="metric-lbl">Bus voltage (kV)</div></div>
+        <div class="metric"><div class="metric-val" id="vr-dev">0.0</div><div class="metric-lbl">Deviation (%)</div></div>
+        <div class="metric"><div class="metric-val" id="vr-margin">1.98</div><div class="metric-lbl">Margin to limit (kV)</div></div>
+      </div>
+      <div class="status ok" id="vr-status">Voltage within statutory ±6% limit</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-line" style="background:#378ADD"></div>Bus voltage</div>
+        <div class="leg"><div class="leg-dash" style="border-color:#E53935"></div>±6% limits</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ VOLTAGE FLUCTUATION ═══════ -->
+<div class="panel" id="panel-vf">
+  <div class="card">
+    <div class="card-header"><h3>Controls</h3></div>
+    <div class="card-body">
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Cloud speed</span><span class="ctrl-val" id="vf-cs-lbl">4</span></div>
+        <input type="range" min="1" max="12" value="4" step="1" oninput="vfCloudSpeed=+this.value;document.getElementById('vf-cs-lbl').textContent=this.value">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>WEL ramp-rate limit (MW/min)</span><span class="ctrl-val" id="vf-rr-lbl">10</span></div>
+        <input type="range" min="2" max="20" value="10" step="1" oninput="vfRampLimit=+this.value;document.getElementById('vf-rr-lbl').textContent=this.value">
+      </div>
+      <div class="ctrl-label" style="margin-top:12px">Mitigation</div>
+      <div class="toggle-group">
+        <div class="tog" id="tog-bess" onclick="vfToggle('bess')">BESS (&lt;30s response)</div>
+        <div class="tog on" id="tog-tracker" onclick="vfToggle('tracker')">Single-axis tracker</div>
+      </div>
+      <div class="explainer" style="margin-top:16px">
+        <b>Cloud transients</b> cause MW-scale ramp events. WEL Networks imposes a ramp-rate limit. Toggle <b>BESS</b> to see how battery storage absorbs sudden drops. Toggle <b>tracker</b> off to see rougher output.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Real-time Solar Output &amp; Net Export</h3></div>
+    <div class="card-body">
+      <canvas id="vf-canvas" height="220"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="metric-val" id="vf-solar">—</div><div class="metric-lbl">Solar (MW)</div></div>
+        <div class="metric"><div class="metric-val" id="vf-ramp">—</div><div class="metric-lbl">Ramp (MW/min)</div></div>
+        <div class="metric"><div class="metric-val" id="vf-bess-mw">0.0</div><div class="metric-lbl">BESS buffer (MW)</div></div>
+      </div>
+      <div class="status ok" id="vf-status">Ramp rate within WEL limit</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-line" style="background:#F9C74F"></div>Solar output</div>
+        <div class="leg"><div class="leg-line" style="background:#378ADD"></div>Net to grid</div>
+        <div class="leg"><div class="leg-line" style="background:#4CAF50"></div>BESS buffer</div>
+        <div class="leg"><div class="leg-dash" style="border-color:#E53935"></div>Ramp limit</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ HARMONICS ═══════ -->
+<div class="panel" id="panel-hm">
+  <div class="card">
+    <div class="card-header"><h3>Controls</h3></div>
+    <div class="card-body">
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Inverter load</span><span class="ctrl-val" id="hm-load-lbl">80%</span></div>
+        <input type="range" min="10" max="100" value="80" step="1" oninput="hmLoad=+this.value;document.getElementById('hm-load-lbl').textContent=this.value+'%';hmDraw()">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Number of inverters online</span><span class="ctrl-val" id="hm-inv-lbl">12</span></div>
+        <input type="range" min="1" max="20" value="12" step="1" oninput="hmInv=+this.value;document.getElementById('hm-inv-lbl').textContent=this.value;hmDraw()">
+      </div>
+      <div class="ctrl-label" style="margin-top:12px">Filter</div>
+      <div class="toggle-group">
+        <div class="tog on" id="tog-lcl" onclick="hmToggle('lcl')">LCL output filter</div>
+        <div class="tog on" id="tog-pwm" onclick="hmToggle('pwm')">High-freq PWM switching</div>
+      </div>
+      <div class="explainer" style="margin-top:16px">
+        <b>Harmonics</b> are distortions injected by inverter switching. <b>NZS 4777</b> and <b>IEC 61727</b> limit THD to &lt;5% at the PCC. Toggle the LCL filter off to see what happens without mitigation.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Harmonic Spectrum at PCC</h3></div>
+    <div class="card-body">
+      <canvas id="hm-canvas" height="220"></canvas>
+      <div class="metrics">
+        <div class="metric"><div class="metric-val" id="hm-thd">2.1%</div><div class="metric-lbl">Total THD</div></div>
+        <div class="metric"><div class="metric-val" id="hm-5th">1.8%</div><div class="metric-lbl">5th harmonic</div></div>
+        <div class="metric"><div class="metric-val" id="hm-limit">5.0%</div><div class="metric-lbl">NZS 4777 limit</div></div>
+      </div>
+      <div class="status ok" id="hm-status">THD within NZS 4777 &amp; IEC 61727 limit (5%)</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-line" style="background:#378ADD;height:10px;border-radius:2px;width:10px"></div>Fundamental</div>
+        <div class="leg"><div class="leg-line" style="background:#E8A020;height:10px;border-radius:2px;width:10px"></div>Harmonics</div>
+        <div class="leg"><div class="leg-dash" style="border-color:#E53935"></div>5% THD limit</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let vrExport=20, vrZ=0.04, vrOltc=false, vrQv=true, vrCap=false;
+let vfCloudSpeed=4, vfRampLimit=10, vfBess=false, vfTracker=true;
+let hmLoad=80, hmInv=12, hmLcl=true, hmPwm=true;
+let vfT=0, vfAnim=null, vfHistory=[];
+const VF_PTS=100;
+
+// ── TAB SWITCH ──
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['vr','vf','hm'][i]===id));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+id));
+  stopVF();
+  if(id==='vf') startVF();
+  else if(id==='hm') hmDraw();
+  else vrDraw();
+}
+
+// ── UTILS ──
+function dpr(cv){
+  const r=window.devicePixelRatio||1;
+  const w=cv.parentElement.clientWidth-36;
+  cv.width=w*r; cv.style.width=w+'px';
+  return r;
+}
+function hex(c,a){const r=parseInt(c.slice(1,3),16),g=parseInt(c.slice(3,5),16),b=parseInt(c.slice(5,7),16);return `rgba(${r},${g},${b},${a})`}
+
+// ═══════════════════════════
+//   VOLTAGE RISE
+// ═══════════════════════════
+function vrToggle(k){
+  if(k==='oltc'){vrOltc=!vrOltc;document.getElementById('tog-oltc').classList.toggle('on',vrOltc)}
+  if(k==='qv'){vrQv=!vrQv;document.getElementById('tog-qv').classList.toggle('on',vrQv)}
+  if(k==='cap'){vrCap=!vrCap;document.getElementById('tog-cap').classList.toggle('on',vrCap)}
+  vrDraw();
+}
+
+function vrDraw(){
+  const cv=document.getElementById('vr-canvas');
+  const r=dpr(cv); const W=cv.width/r; const H=220;
+  cv.height=H*r;
+  const ctx=cv.getContext('2d'); ctx.scale(r,r);
+  ctx.clearRect(0,0,W,H);
+
+  const nom=33, upper=34.98, lower=31.02;
+  const PAD={l:48,r:16,t:16,b:28};
+  const cW=W-PAD.l-PAD.r, cH=H-PAD.t-PAD.b;
+  const toY=v=>PAD.t+cH-(v-30.5)/(35.5-30.5)*cH;
+  const toX=mw=>PAD.l+mw/33*cW;
+
+  // grid lines
+  ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=0.5;
+  [31,32,33,34,35].forEach(v=>{ctx.beginPath();ctx.moveTo(PAD.l,toY(v));ctx.lineTo(PAD.l+cW,toY(v));ctx.stroke()});
+  [0,8,16,24,33].forEach(mw=>{ctx.beginPath();ctx.moveTo(toX(mw),PAD.t);ctx.lineTo(toX(mw),PAD.t+cH);ctx.stroke()});
+
+  // axis labels
+  ctx.fillStyle='#7A90A8'; ctx.font='10px IBM Plex Mono, monospace'; ctx.textAlign='right';
+  [31,32,33,34,35].forEach(v=>ctx.fillText(v+' kV',PAD.l-6,toY(v)+3));
+  ctx.textAlign='center';
+  [0,8,16,24,33].forEach(mw=>ctx.fillText(mw,toX(mw),H-10));
+
+  // limit lines
+  ctx.setLineDash([5,4]); ctx.strokeStyle='rgba(229,57,53,0.7)'; ctx.lineWidth=1;
+  [upper,lower].forEach(v=>{ctx.beginPath();ctx.moveTo(PAD.l,toY(v));ctx.lineTo(PAD.l+cW,toY(v));ctx.stroke()});
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(229,57,53,0.8)'; ctx.font='9px IBM Plex Mono, monospace'; ctx.textAlign='right';
+  ctx.fillText('34.98 kV',PAD.l+cW-4,toY(upper)-3);
+  ctx.fillText('31.02 kV',PAD.l+cW-4,toY(lower)+11);
+
+  // voltage curve
+  const mitig=(vrQv?0.45:1.0)*(vrOltc?0.5:1.0)*(vrCap?0.75:1.0);
+  ctx.strokeStyle='#378ADD'; ctx.lineWidth=2.5; ctx.beginPath();
+  for(let mw=0;mw<=33;mw+=0.5){
+    const rise=(mw/33)*vrZ*100*mitig;
+    const v=nom+rise;
+    mw===0?ctx.moveTo(toX(mw),toY(v)):ctx.lineTo(toX(mw),toY(v));
+  }
+  ctx.stroke();
+
+  // fill under curve
+  ctx.beginPath();
+  for(let mw=0;mw<=33;mw+=0.5){const rise=(mw/33)*vrZ*100*mitig;ctx.lineTo(toX(mw),toY(nom+rise))}
+  ctx.lineTo(toX(33),toY(nom)); ctx.lineTo(toX(0),toY(nom)); ctx.closePath();
+  ctx.fillStyle='rgba(55,138,221,0.08)'; ctx.fill();
+
+  // current point
+  const curRise=(vrExport/33)*vrZ*100*mitig;
+  const curV=nom+curRise;
+  const cx=toX(vrExport), cy=toY(curV);
+  ctx.fillStyle=curV>upper?'#EF5350':'#378ADD';
+  ctx.beginPath(); ctx.arc(cx,cy,6,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx,cy,3,0,Math.PI*2); ctx.fill();
+
+  // x axis label
+  ctx.fillStyle='#7A90A8'; ctx.font='10px IBM Plex Mono, monospace'; ctx.textAlign='center';
+  ctx.fillText('Export (MW)',PAD.l+cW/2,H-2);
+
+  // update metrics
+  const dev=((curV-nom)/nom*100);
+  const margin=Math.min(upper-curV,curV-lower);
+  document.getElementById('vr-bus').textContent=curV.toFixed(2);
+  document.getElementById('vr-dev').textContent=(dev>=0?'+':'')+dev.toFixed(2)+'%';
+  document.getElementById('vr-margin').textContent=margin.toFixed(2);
+  const st=document.getElementById('vr-status');
+  if(curV>upper){st.className='status bad';st.textContent='⚠ VIOLATION — voltage exceeds upper limit (34.98 kV)'}
+  else if(curV>34.5){st.className='status warn';st.textContent='⚡ Approaching upper limit — mitigation recommended'}
+  else{st.className='status ok';st.textContent='✓ Voltage within statutory ±6% limit'}
+}
+
+// ═══════════════════════════
+//   VOLTAGE FLUCTUATION
+// ═══════════════════════════
+function startVF(){
+  for(let i=0;i<VF_PTS;i++) vfHistory.push({solar:20,net:20,bess:0});
+  vfAnim=setInterval(vfStep,50);
+}
+function stopVF(){ clearInterval(vfAnim); vfHistory=[]; }
+
+function vfStep(){
+  vfT+=0.04*vfCloudSpeed;
+  const cloud=0.5+0.45*Math.sin(vfT*0.7)*Math.cos(vfT*0.3+1)+0.05*Math.sin(vfT*2.1);
+  const tracker=vfTracker?0.88:0.72;
+  const raw=Math.max(0,Math.min(33,33*cloud*tracker));
+  const prev=vfHistory[vfHistory.length-1].net;
+  const maxStep=vfRampLimit/12*0.05*60;
+  const delta=raw-prev;
+  const clamped=vfBess?prev+Math.max(-maxStep,Math.min(maxStep,delta)):raw;
+  const bessVal=vfBess?Math.max(0,raw-clamped):0;
+  vfHistory.push({solar:raw,net:clamped,bess:bessVal});
+  if(vfHistory.length>VF_PTS) vfHistory.shift();
+  vfDraw();
+}
+
+function vfDraw(){
+  const cv=document.getElementById('vf-canvas');
+  const r=dpr(cv); const W=cv.width/r; const H=220;
+  cv.height=H*r;
+  const ctx=cv.getContext('2d'); ctx.scale(r,r);
+  ctx.clearRect(0,0,W,H);
+
+  const PAD={l:44,r:12,t:16,b:24};
+  const cW=W-PAD.l-PAD.r, cH=H-PAD.t-PAD.b;
+  const toY=mw=>PAD.t+cH-(mw/36)*cH;
+  const toX=i=>PAD.l+i/(VF_PTS-1)*cW;
+
+  // grid
+  ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=0.5;
+  [0,9,18,27,36].forEach(v=>{ctx.beginPath();ctx.moveTo(PAD.l,toY(v));ctx.lineTo(PAD.l+cW,toY(v));ctx.stroke()});
+  ctx.fillStyle='#7A90A8'; ctx.font='10px IBM Plex Mono, monospace'; ctx.textAlign='right';
+  [0,9,18,27,33].forEach(v=>ctx.fillText(v,PAD.l-4,toY(v)+3));
+
+  // ramp limit indicator (horizontal dashed)
+  ctx.setLineDash([5,4]); ctx.strokeStyle='rgba(229,57,53,0.6)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(PAD.l,toY(vfRampLimit)); ctx.lineTo(PAD.l+cW,toY(vfRampLimit)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(229,57,53,0.7)'; ctx.font='9px IBM Plex Mono, monospace'; ctx.textAlign='left';
+  ctx.fillText('ramp limit '+vfRampLimit+' MW/min',PAD.l+4,toY(vfRampLimit)-3);
+
+  const drawLine=(key,color,lw,fill)=>{
+    if(!vfHistory.length) return;
+    ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.beginPath();
+    vfHistory.forEach((d,i)=>i===0?ctx.moveTo(toX(i),toY(d[key])):ctx.lineTo(toX(i),toY(d[key])));
+    ctx.stroke();
+    if(fill){
+      ctx.beginPath();
+      vfHistory.forEach((d,i)=>i===0?ctx.moveTo(toX(i),toY(d[key])):ctx.lineTo(toX(i),toY(d[key])));
+      ctx.lineTo(toX(vfHistory.length-1),toY(0)); ctx.lineTo(toX(0),toY(0)); ctx.closePath();
+      ctx.fillStyle=fill; ctx.fill();
+    }
+  };
+
+  drawLine('solar','rgba(249,199,79,0.6)',1.5,'rgba(249,199,79,0.06)');
+  if(vfBess) drawLine('bess','rgba(76,175,80,0.8)',2);
+  drawLine('net','#378ADD',2.5);
+
+  // current values
+  const last=vfHistory[vfHistory.length-1]||{solar:0,net:0,bess:0};
+  const prev=vfHistory[vfHistory.length-2]||last;
+  const ramp=Math.abs(last.net-prev.net)*12/0.05;
+  document.getElementById('vf-solar').textContent=last.solar.toFixed(1);
+  document.getElementById('vf-ramp').textContent=ramp.toFixed(1);
+  document.getElementById('vf-bess-mw').textContent=last.bess.toFixed(1);
+
+  const st=document.getElementById('vf-status');
+  if(ramp>vfRampLimit*1.5){st.className='status bad';st.textContent='⚠ VIOLATION — ramp rate exceeds WEL limit!'}
+  else if(ramp>vfRampLimit){st.className='status warn';st.textContent='⚡ Ramp rate approaching WEL limit'}
+  else{st.className='status ok';st.textContent='✓ Ramp rate within WEL limit ('+vfRampLimit+' MW/min)'}
+}
+
+function vfToggle(k){
+  if(k==='bess'){vfBess=!vfBess;document.getElementById('tog-bess').classList.toggle('on',vfBess)}
+  if(k==='tracker'){vfTracker=!vfTracker;document.getElementById('tog-tracker').classList.toggle('on',vfTracker)}
+}
+
+// ═══════════════════════════
+//   HARMONICS
+// ═══════════════════════════
+function hmToggle(k){
+  if(k==='lcl'){hmLcl=!hmLcl;document.getElementById('tog-lcl').classList.toggle('on',hmLcl)}
+  if(k==='pwm'){hmPwm=!hmPwm;document.getElementById('tog-pwm').classList.toggle('on',hmPwm)}
+  hmDraw();
+}
+
+function hmDraw(){
+  const cv=document.getElementById('hm-canvas');
+  const r=dpr(cv); const W=cv.width/r; const H=220;
+  cv.height=H*r;
+  const ctx=cv.getContext('2d'); ctx.scale(r,r);
+  ctx.clearRect(0,0,W,H);
+
+  const load=hmLoad/100;
+  const invScale=Math.sqrt(hmInv/12);
+  const filterAtten=hmLcl?0.15:1.0;
+  const pwmBoost=hmPwm?1.0:1.6;
+
+  const orders=[
+    {hz:50,  label:'50 Hz',  sub:'fundamental', amp:1.0,  fund:true},
+    {hz:250, label:'5th',    sub:'250 Hz',       amp:0.08*load*filterAtten*pwmBoost*invScale},
+    {hz:350, label:'7th',    sub:'350 Hz',       amp:0.05*load*filterAtten*pwmBoost*invScale},
+    {hz:550, label:'11th',   sub:'550 Hz',       amp:0.03*load*filterAtten*pwmBoost*invScale},
+    {hz:650, label:'13th',   sub:'650 Hz',       amp:0.025*load*filterAtten*pwmBoost*invScale},
+  ];
+  const thd=Math.sqrt(orders.slice(1).reduce((s,o)=>s+o.amp*o.amp,0))*100;
+
+  const PAD={l:12,r:12,t:20,b:44};
+  const cW=W-PAD.l-PAD.r; const cH=H-PAD.t-PAD.b;
+  const bW=Math.floor(cW/orders.length*0.55);
+  const gap=(cW-bW*orders.length)/(orders.length+1);
+
+  // 5% limit line
+  const limitY=PAD.t+cH*(1-0.05);
+  ctx.setLineDash([5,4]); ctx.strokeStyle='rgba(229,57,53,0.7)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(PAD.l,limitY); ctx.lineTo(PAD.l+cW,limitY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(229,57,53,0.8)'; ctx.font='9px IBM Plex Mono, monospace'; ctx.textAlign='right';
+  ctx.fillText('5% THD limit',PAD.l+cW-4,limitY-4);
+
+  orders.forEach((o,i)=>{
+    const x=PAD.l+gap+(bW+gap)*i;
+    const pct=o.fund?1.0:o.amp;
+    const bh=Math.max(2,pct*cH);
+    const y=PAD.t+cH-bh;
+    const color=o.fund?'#378ADD':'#E8A020';
+    ctx.fillStyle=color;
+    ctx.fillRect(x,y,bW,bh);
+    // glow top
+    ctx.fillStyle=o.fund?'rgba(55,138,221,0.4)':'rgba(232,160,32,0.4)';
+    ctx.fillRect(x,y,bW,3);
+
+    // label above bar
+    ctx.fillStyle='#E8EDF4'; ctx.font='bold 10px IBM Plex Mono, monospace'; ctx.textAlign='center';
+    const pctLbl=o.fund?'100%':(o.amp*100).toFixed(1)+'%';
+    ctx.fillText(pctLbl,x+bW/2,Math.max(PAD.t+10,y-5));
+
+    // label below
+    ctx.fillStyle='#7A90A8'; ctx.font='10px IBM Plex Mono, monospace';
+    ctx.fillText(o.label,x+bW/2,H-30);
+    ctx.font='9px IBM Plex Mono, monospace';
+    ctx.fillText(o.sub,x+bW/2,H-18);
+  });
+
+  // THD bar (right side overlay)
+  const thdY=PAD.t+cH*(1-thd/100);
+  if(thd<=100){
+    ctx.fillStyle=thd>5?'rgba(229,57,53,0.2)':'rgba(55,138,221,0.1)';
+    ctx.fillRect(PAD.l,thdY,cW,cH-thdY+PAD.t);
+  }
+
+  const thdV=thd.toFixed(1);
+  document.getElementById('hm-thd').textContent=thdV+'%';
+  document.getElementById('hm-5th').textContent=(orders[1].amp*100).toFixed(1)+'%';
+  const st=document.getElementById('hm-status');
+  if(thd>5){st.className='status bad';st.textContent=`⚠ THD = ${thdV}% — EXCEEDS NZS 4777 limit (5% at PCC)`}
+  else if(thd>3.5){st.className='status warn';st.textContent=`⚡ THD = ${thdV}% — elevated, approaching limit`}
+  else{st.className='status ok';st.textContent=`✓ THD = ${thdV}% — within NZS 4777 & IEC 61727 limit (5%)`}
+}
+
+// ── INIT ──
+window.addEventListener('load',()=>{ vrDraw(); startVF(); });
+window.addEventListener('resize',()=>{ vrDraw(); hmDraw(); });
+</script>
+</body>
+</html>
